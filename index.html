@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Rex의 우주 수학 탐험</title>
+<style>
+  :root {
+    --bg-dark: #0a0e27;
+    --bg-card: #1a1e3a;
+    --primary: #6c5ce7;
+    --secondary: #00cec9;
+    --accent: #fdcb6e;
+    --danger: #e17055;
+    --success: #00b894;
+    --text: #dfe6e9;
+    --text-dim: #636e72;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg-dark);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+    touch-action: manipulation;
+  }
+
+  /* Stars */
+  .stars { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+  .star {
+    position: absolute; width: 2px; height: 2px;
+    background: white; border-radius: 50%;
+    animation: twinkle var(--dur) ease-in-out infinite;
+  }
+  @keyframes twinkle { 0%,100%{opacity:.3} 50%{opacity:1} }
+
+  .container {
+    position: relative; z-index: 1;
+    max-width: 500px; margin: 0 auto; padding: 12px;
+    min-height: 100vh; display: flex; flex-direction: column;
+  }
+
+  /* Header */
+  .header { text-align: center; padding: 8px 0; }
+  .header h1 {
+    font-size: 1.3rem;
+    background: linear-gradient(135deg, var(--accent), var(--secondary));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .stage-nav { display: flex; gap: 6px; justify-content: center; margin-top: 8px; }
+  .stage-btn {
+    padding: 5px 12px; border: 2px solid var(--text-dim); border-radius: 20px;
+    background: transparent; color: var(--text-dim); font-size: .8rem;
+    cursor: pointer; transition: all .3s;
+  }
+  .stage-btn.active { border-color: var(--secondary); color: var(--secondary); background: rgba(0,206,201,.1); }
+  .stage-btn.locked { opacity: .4; cursor: not-allowed; }
+  .stage-btn.cleared { border-color: var(--success); color: var(--success); }
+
+  /* Rocket tracker */
+  .rocket-track {
+    position: fixed; left: 12px; top: 0; bottom: 0; width: 40px; z-index: 2;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    pointer-events: none;
+  }
+  .rocket-track .trail {
+    width: 4px; background: linear-gradient(to top, var(--secondary), transparent);
+    border-radius: 2px; transition: height 0.8s ease;
+    position: absolute; bottom: 40px;
+  }
+  .rocket-track .rocket-icon {
+    font-size: 1.8rem; position: absolute; transition: bottom 0.8s cubic-bezier(.34,1.56,.64,1);
+    filter: drop-shadow(0 0 8px rgba(0,206,201,.6));
+  }
+  .rocket-track .planet-markers {
+    position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+  }
+  .rocket-track .planet-marker {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    font-size: 1rem; opacity: .4; transition: opacity .3s;
+  }
+  .rocket-track .planet-marker.reached { opacity: 1; }
+
+  /* Name reveal */
+  .name-reveal {
+    display: flex; gap: 4px; justify-content: center; margin: 6px 0;
+    font-size: 1.4rem; font-weight: bold;
+  }
+  .name-char {
+    width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+    border-radius: 8px; border: 2px solid var(--text-dim);
+    color: transparent; transition: all .5s; background: rgba(255,255,255,.03);
+  }
+  .name-char.revealed {
+    color: var(--accent); border-color: var(--accent);
+    background: rgba(253,203,110,.1);
+    animation: charReveal .6s ease;
+    text-shadow: 0 0 10px rgba(253,203,110,.5);
+  }
+  @keyframes charReveal {
+    0%{transform:rotateY(90deg) scale(.5);opacity:0}
+    60%{transform:rotateY(-10deg) scale(1.2)}
+    100%{transform:rotateY(0) scale(1);opacity:1}
+  }
+
+  /* Progress */
+  .progress-bar { display: flex; gap: 5px; justify-content: center; margin: 4px 0; }
+  .progress-star { font-size: 1.1rem; transition: all .3s; }
+  .progress-star.filled { color: var(--accent); }
+  .progress-star.empty { color: var(--text-dim); opacity: .3; }
+
+  /* Game area */
+  .game-area {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px; padding: 6px 0;
+  }
+  .game-area > * { animation: slideIn .3s ease; }
+  @keyframes slideIn { from{transform:translateY(16px);opacity:0} to{transform:translateY(0);opacity:1} }
+
+  /* Stage 1 */
+  .stage1-question { font-size: 1.1rem; text-align: center; color: var(--accent); }
+  .stage1-question .num {
+    font-size: 2.8rem; font-weight: bold; display: block; margin: 4px 0; color: var(--secondary);
+  }
+  .shooting-stars { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; width: 100%; max-width: 300px; }
+  .shooting-star {
+    background: linear-gradient(135deg,#2d3436,#636e72);
+    border: 2px solid transparent; border-radius: 14px;
+    padding: 14px; font-size: 1.7rem; font-weight: bold;
+    text-align: center; cursor: pointer; transition: all .2s;
+    position: relative; overflow: hidden; user-select: none;
+  }
+  .shooting-star::before {
+    content:''; position: absolute; inset: -2px;
+    background: linear-gradient(135deg,var(--accent),var(--secondary));
+    border-radius: 14px; z-index: -1; opacity: 0; transition: opacity .2s;
+  }
+  .shooting-star:hover::before { opacity: 1; }
+  .shooting-star:active { transform: scale(.95); }
+  .shooting-star.correct { animation: correctPop .5s ease; background: linear-gradient(135deg,var(--success),#00cec9); }
+  .shooting-star.wrong { animation: shake .4s ease; background: linear-gradient(135deg,var(--danger),#e17055); }
+
+  /* Ten bar */
+  .ten-bar { display: flex; gap: 3px; justify-content: center; margin: 6px 0; }
+  .ten-bar .block {
+    width: 26px; height: 26px; border-radius: 5px;
+    border: 2px solid rgba(255,255,255,.2); transition: all .3s ease;
+  }
+  .ten-bar .block.filled { background: var(--secondary); border-color: var(--secondary); box-shadow: 0 0 6px rgba(0,206,201,.4); }
+  .ten-bar .block.empty { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.15); }
+  .ten-bar .block.highlight { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 6px rgba(253,203,110,.4); animation: pulse .6s ease infinite; }
+
+  /* Block visualization for carry/borrow */
+  .block-viz { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 8px 0; }
+  .block-row { display: flex; align-items: center; gap: 8px; }
+  .block-row-label { font-size: .8rem; color: var(--text-dim); min-width: 44px; text-align: right; }
+  .block-group { display: flex; gap: 3px; padding: 2px; }
+  /* 10-block: always 2 rows x 5 cols, fixed shape */
+  .ten-frame {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
+    border: 2px solid var(--primary); border-radius: 6px; padding: 3px;
+    background: rgba(108,92,231,.15); width: fit-content;
+  }
+  .ten-frame.borrow-frame {
+    border-color: var(--accent); border-style: dashed;
+    background: rgba(253,203,110,.1);
+  }
+  .ten-frame.carry-frame {
+    border-color: var(--success);
+    background: rgba(0,184,148,.1);
+  }
+  .ten-frame-label {
+    font-size: .65rem; color: var(--text-dim); text-align: center;
+    margin-top: 1px;
+  }
+  .ones-group { display: flex; gap: 2px; padding: 2px; align-items: flex-end; }
+  .mini-block {
+    width: 18px; height: 18px; border-radius: 3px; transition: all .4s ease;
+  }
+  .mini-block.a-color { background: var(--secondary); }
+  .mini-block.b-color { background: var(--accent); }
+  .mini-block.carry-color { background: var(--success); }
+  .mini-block.borrow-color { background: var(--accent); opacity: .85; }
+  .mini-block.removed { background: var(--danger); opacity: .35; text-decoration: line-through; }
+  .mini-block.empty-slot { background: rgba(255,255,255,.08); border: 1px dashed rgba(255,255,255,.2); }
+  .block-arrow {
+    font-size: 1.3rem; color: var(--accent); animation: bounceArrow 1s ease infinite;
+  }
+  @keyframes bounceArrow {
+    0%,100%{transform:translateY(0)} 50%{transform:translateY(-4px)}
+  }
+  .viz-explain { font-size: .85rem; color: var(--accent); text-align: center; line-height: 1.6; margin-top: 4px; }
+  .viz-step { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .viz-step-label {
+    font-size: .75rem; color: var(--text); background: rgba(255,255,255,.08);
+    padding: 2px 8px; border-radius: 10px; white-space: nowrap;
+  }
+  .viz-equals { font-size: 1.2rem; color: var(--text-dim); font-weight: bold; }
+
+  /* Vertical math */
+  .vertical-math { background: var(--bg-card); border-radius: 18px; padding: 20px 28px; min-width: 240px; position: relative; }
+  .math-row {
+    display: flex; align-items: center; justify-content: flex-end; gap: 4px;
+    font-size: 2rem; font-weight: bold; font-family: 'Courier New', monospace; height: 48px;
+  }
+  .math-row .operator { color: var(--accent); margin-right: 8px; font-size: 1.6rem; }
+  .math-row .digit { width: 40px; text-align: center; position: relative; }
+  .math-line { height: 3px; background: var(--text); margin: 4px 0; border-radius: 2px; }
+  .math-row.answer .digit {
+    border-bottom: 3px solid var(--secondary); color: var(--secondary);
+    min-height: 40px; display: flex; align-items: center; justify-content: center;
+  }
+  .math-row.answer .digit.active { border-color: var(--accent); animation: blink 1s step-end infinite; }
+  .math-row.answer .digit.correct-digit { color: var(--success); border-color: var(--success); }
+  .carry-indicator {
+    position: absolute; top: -10px; font-size: .9rem;
+    color: var(--accent); font-weight: bold; opacity: 0; transition: all .5s;
+  }
+  .carry-indicator.show { opacity: 1; animation: carryUp .8s ease; }
+  .borrow-indicator { position: absolute; font-size: .85rem; font-weight: bold; }
+  .borrow-from { top: -14px; right: -2px; text-decoration: line-through; color: var(--danger); }
+  .borrow-ten { top: -14px; left: -10px; color: var(--accent); font-size: .8rem; }
+
+  /* Difficulty label */
+  .diff-label {
+    font-size: .8rem; color: var(--text-dim); text-align: center;
+    padding: 2px 10px; border-radius: 10px; background: rgba(255,255,255,.05);
+  }
+
+  /* Numpad */
+  .numpad { display: grid; grid-template-columns: repeat(5,1fr); gap: 6px; width: 100%; max-width: 320px; margin-top: 8px; }
+  .numpad button {
+    padding: 12px 6px; font-size: 1.4rem; font-weight: bold;
+    border: none; border-radius: 10px; background: var(--bg-card);
+    color: var(--text); cursor: pointer; transition: all .15s; user-select: none;
+  }
+  .numpad button:hover { background: var(--primary); }
+  .numpad button:active { transform: scale(.93); }
+
+  /* Hint */
+  .hint-btn {
+    background: transparent; border: 1px solid var(--text-dim); color: var(--text-dim);
+    padding: 6px 14px; border-radius: 18px; cursor: pointer; font-size: .8rem; transition: all .2s;
+  }
+  .hint-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .hint-area { text-align: center; min-height: 50px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .hint-text { color: var(--accent); font-size: .9rem; }
+
+  /* Message */
+  .message { text-align: center; font-size: 1.2rem; font-weight: bold; min-height: 32px; display: flex; align-items: center; justify-content: center; }
+  .message.success { color: var(--success); }
+  .message.error { color: var(--danger); }
+
+  /* Step indicator */
+  .step-indicator { font-size: .85rem; color: var(--text-dim); text-align: center; }
+  .step-indicator .current-step { color: var(--accent); font-weight: bold; }
+
+  /* Welcome */
+  .welcome { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 20px 0; }
+  .welcome .rocket-big { font-size: 4.5rem; animation: float 3s ease-in-out infinite; }
+  .welcome h2 { font-size: 1.5rem; color: var(--accent); }
+  .welcome p { color: var(--text-dim); font-size: .95rem; line-height: 1.6; }
+  .start-btn {
+    padding: 12px 36px; font-size: 1.1rem; font-weight: bold;
+    border: none; border-radius: 28px;
+    background: linear-gradient(135deg,var(--primary),var(--secondary));
+    color: white; cursor: pointer; transition: all .3s;
+  }
+  .start-btn:hover { transform: scale(1.05); }
+
+  /* Stage clear */
+  .stage-clear, .game-complete { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .stage-clear h2, .game-complete h2 { font-size: 1.6rem; color: var(--accent); }
+  .next-btn {
+    padding: 10px 32px; font-size: 1rem; font-weight: bold;
+    border: none; border-radius: 28px;
+    background: linear-gradient(135deg,var(--secondary),var(--success));
+    color: white; cursor: pointer; transition: all .3s;
+  }
+  .next-btn:hover { transform: scale(1.05); }
+  .game-complete h2 {
+    background: linear-gradient(135deg,var(--accent),var(--secondary));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    font-size: 1.8rem;
+  }
+  .game-complete .trophy { font-size: 4.5rem; animation: float 2s ease-in-out infinite; }
+  .reset-btn {
+    padding: 10px 32px; font-size: .95rem; border: 2px solid var(--primary);
+    border-radius: 28px; background: transparent; color: var(--primary); cursor: pointer;
+  }
+  .reset-top-btn {
+    margin-top: 8px; padding: 4px 14px; font-size: .75rem;
+    border: 1px solid var(--text-dim); border-radius: 14px;
+    background: transparent; color: var(--text-dim); cursor: pointer;
+    transition: all .2s;
+  }
+  .reset-top-btn:hover { border-color: var(--danger); color: var(--danger); }
+
+  /* Combo */
+  .combo-display {
+    font-size: .85rem; color: var(--secondary); text-align: center;
+    transition: all .3s;
+  }
+  .combo-display.hot { color: var(--accent); font-size: 1rem; animation: pulse .5s ease; }
+
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+  @keyframes correctPop { 0%{transform:scale(1)} 50%{transform:scale(1.12)} 100%{transform:scale(1)} }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
+  @keyframes blink { 50%{border-color:transparent} }
+  @keyframes carryUp { 0%{transform:translateY(16px);opacity:0} 100%{transform:translateY(0);opacity:1} }
+
+  /* Particles */
+  .particles { position: fixed; inset: 0; pointer-events: none; z-index: 100; }
+  .particle { position: absolute; font-size: 1.4rem; animation: particleFly var(--dur) ease-out forwards; }
+  @keyframes particleFly { 0%{transform:translate(0,0) scale(1);opacity:1} 100%{transform:translate(var(--dx),var(--dy)) scale(0);opacity:0} }
+
+  @media (max-width: 400px) {
+    .container { padding: 8px; }
+    .shooting-star { padding: 10px; font-size: 1.4rem; }
+    .math-row { font-size: 1.7rem; }
+    .numpad button { padding: 10px 4px; font-size: 1.2rem; }
+    .rocket-track { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="stars" id="stars"></div>
+<div class="particles" id="particles"></div>
+
+<!-- Rocket progress tracker on left side -->
+<div class="rocket-track" id="rocketTrack">
+  <div class="trail" id="rocketTrail" style="height:0"></div>
+  <div class="rocket-icon" id="rocketIcon" style="bottom:30px">🚀</div>
+  <div class="planet-markers">
+    <div class="planet-marker" style="bottom:33%">🌙</div>
+    <div class="planet-marker" style="bottom:63%">🪐</div>
+    <div class="planet-marker" style="bottom:90%">⭐</div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="header">
+    <h1>Rex의 우주 수학 탐험</h1>
+    <div class="stage-nav" id="stageNav"></div>
+    <button class="reset-top-btn" id="resetBtn" onclick="handleReset()">처음부터 🔄</button>
+  </div>
+  <div class="name-reveal" id="nameReveal"></div>
+  <div class="progress-bar" id="progressBar"></div>
+  <div class="combo-display" id="comboDisplay"></div>
+  <div class="message" id="message"></div>
+  <div class="game-area" id="gameArea"></div>
+</div>
+
+<script>
+// ============ Sound Engine (Web Audio API) ============
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx;
+function ensureAudio() { if (!audioCtx) audioCtx = new AudioCtx(); }
+
+function playTone(freq, dur, type='sine', vol=0.15) {
+  ensureAudio();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + dur);
+}
+
+function sfxCorrect() {
+  playTone(523, 0.1); // C5
+  setTimeout(() => playTone(659, 0.1), 80); // E5
+  setTimeout(() => playTone(784, 0.15), 160); // G5
+}
+function sfxWrong() {
+  playTone(200, 0.15, 'sawtooth', 0.08);
+  setTimeout(() => playTone(180, 0.2, 'sawtooth', 0.06), 100);
+}
+function sfxClick() { playTone(440, 0.05, 'sine', 0.06); }
+function sfxLevelUp() {
+  [523,659,784,1047].forEach((f,i) => setTimeout(() => playTone(f, 0.2, 'sine', 0.12), i*120));
+}
+function sfxCombo() { playTone(880, 0.08, 'triangle', 0.1); }
+function sfxRevealChar() {
+  playTone(698, 0.15, 'sine', 0.1);
+  setTimeout(() => playTone(880, 0.2, 'sine', 0.1), 100);
+}
+function sfxGameClear() {
+  const notes = [523,659,784,880,1047,880,1047,1319];
+  notes.forEach((f,i) => setTimeout(() => playTone(f, 0.25, 'sine', 0.12), i*150));
+}
+
+// ============ State ============
+const NAME_CHARS = ['우','주','탐','험','대','장','은','호'];
+const state = {
+  currentStage: 0,
+  stagesCleared: [false, false, false],
+  score: 0,
+  totalForStage: 10,
+  currentProblem: null,
+  step: 'ones',
+  carry: 0,
+  borrow: false,
+  onesAnswer: null,
+  combo: 0,
+  maxCombo: 0,
+  charsRevealed: 0,
+  // stage 2 difficulty sub-level
+  stage2Level: 0, // 0=1+1자리, 1=2+1자리, 2=2+2자리
+  stage3Level: 0,
+};
+
+const saved = localStorage.getItem('eunho-space-math-v2');
+if (saved) {
+  try {
+    const s = JSON.parse(saved);
+    state.stagesCleared = s.stagesCleared || [false, false, false];
+    state.charsRevealed = s.charsRevealed || 0;
+  } catch(e) {}
+}
+
+function saveProgress() {
+  localStorage.setItem('eunho-space-math-v2', JSON.stringify({
+    stagesCleared: state.stagesCleared,
+    charsRevealed: state.charsRevealed,
+  }));
+}
+
+// ============ Stars ============
+function createStars() {
+  const c = document.getElementById('stars');
+  for (let i = 0; i < 70; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.style.left = Math.random()*100+'%';
+    s.style.top = Math.random()*100+'%';
+    s.style.setProperty('--dur', (1.5+Math.random()*3)+'s');
+    s.style.animationDelay = Math.random()*3+'s';
+    s.style.width = s.style.height = (1+Math.random()*2)+'px';
+    c.appendChild(s);
+  }
+}
+createStars();
+
+// ============ Rocket Tracker ============
+function updateRocket() {
+  const totalProblems = 30; // 10 per stage
+  const solved = (state.stagesCleared[0]?10:0) + (state.stagesCleared[1]?10:0) + (state.stagesCleared[2]?10:0)
+    + (state.currentStage >= 1 && state.currentStage <= 3 && !state.stagesCleared[state.currentStage-1] ? state.score : 0);
+  const pct = Math.min(solved / totalProblems, 1);
+  const maxH = window.innerHeight - 80;
+  const h = pct * maxH;
+  document.getElementById('rocketTrail').style.height = h + 'px';
+  document.getElementById('rocketIcon').style.bottom = (30 + h) + 'px';
+  // Planet markers
+  document.querySelectorAll('.planet-marker').forEach((m, i) => {
+    const threshold = (i+1) / 3;
+    m.classList.toggle('reached', pct >= threshold);
+  });
+}
+
+// ============ Name Reveal ============
+function renderNameReveal() {
+  const el = document.getElementById('nameReveal');
+  if (state.currentStage === 0 || state.currentStage === 4) { el.innerHTML = ''; return; }
+  el.innerHTML = NAME_CHARS.map((ch, i) =>
+    `<div class="name-char ${i < state.charsRevealed ? 'revealed' : ''}">${ch}</div>`
+  ).join('');
+}
+
+function revealNextChar() {
+  if (state.charsRevealed < NAME_CHARS.length) {
+    state.charsRevealed++;
+    saveProgress();
+    renderNameReveal();
+    sfxRevealChar();
+  }
+}
+
+// ============ Helpers ============
+const praiseMessages = ['대단해!', '멋져!', '최고야!', '잘했어!', '천재!', '완벽해!', '와우!'];
+const encourageMessages = ['다시 해보자!', '괜찮아!', '천천히!', '할 수 있어!', '힌트를 봐!'];
+function randomPraise() { return praiseMessages[Math.floor(Math.random()*praiseMessages.length)]; }
+function randomEncourage() { return encourageMessages[Math.floor(Math.random()*encourageMessages.length)]; }
+
+function showMessage(text, type) {
+  const el = document.getElementById('message');
+  el.textContent = text; el.className = 'message '+(type||'');
+  if (text) setTimeout(() => { if (el.textContent===text) el.textContent=''; }, 1800);
+}
+
+function updateCombo(correct) {
+  if (correct) {
+    state.combo++;
+    if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+  } else {
+    state.combo = 0;
+  }
+  const el = document.getElementById('comboDisplay');
+  if (state.combo >= 3) {
+    el.textContent = `${state.combo}연속 정답! 🔥`;
+    el.className = 'combo-display hot';
+    sfxCombo();
+  } else if (state.combo >= 2) {
+    el.textContent = `${state.combo}연속 정답!`;
+    el.className = 'combo-display';
+  } else {
+    el.textContent = '';
+    el.className = 'combo-display';
+  }
+}
+
+function renderProgress() {
+  const bar = document.getElementById('progressBar');
+  if (state.currentStage < 1 || state.currentStage > 3) { bar.innerHTML=''; return; }
+  let html = '';
+  for (let i = 0; i < state.totalForStage; i++) {
+    html += `<span class="progress-star ${i<state.score?'filled':'empty'}">★</span>`;
+  }
+  bar.innerHTML = html;
+  updateRocket();
+}
+
+function renderStageNav() {
+  const nav = document.getElementById('stageNav');
+  const labels = ['1: 별똥별','2: 행성','3: 정거장'];
+  nav.innerHTML = labels.map((l,i) => {
+    const cleared = state.stagesCleared[i];
+    const unlocked = i===0 || state.stagesCleared[i-1];
+    const active = state.currentStage === i+1;
+    let cls = 'stage-btn';
+    if (active) cls += ' active';
+    if (cleared) cls += ' cleared';
+    if (!unlocked && !cleared) cls += ' locked';
+    return `<button class="${cls}" onclick="selectStage(${i+1})" ${!unlocked&&!cleared?'disabled':''}>${cleared?'✓ ':''}${l}</button>`;
+  }).join('');
+}
+
+function celebrate(x, y) {
+  const c = document.getElementById('particles');
+  const emojis = ['⭐','🌟','✨','💫','🚀','🪐'];
+  for (let i = 0; i < 8; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.textContent = emojis[Math.floor(Math.random()*emojis.length)];
+    p.style.left = x+'px'; p.style.top = y+'px';
+    const angle = (Math.PI*2/8)*i;
+    const dist = 50+Math.random()*70;
+    p.style.setProperty('--dx', Math.cos(angle)*dist+'px');
+    p.style.setProperty('--dy', Math.sin(angle)*dist+'px');
+    p.style.setProperty('--dur', '0.8s');
+    c.appendChild(p);
+    setTimeout(() => p.remove(), 900);
+  }
+}
+
+// ============ Stage Selection ============
+function selectStage(n) {
+  const unlocked = n===1 || state.stagesCleared[n-2];
+  if (!unlocked) return;
+  sfxClick();
+  state.currentStage = n;
+  state.score = 0;
+  state.combo = 0;
+  state.stage2Level = 0;
+  state.stage3Level = 0;
+  document.getElementById('comboDisplay').textContent = '';
+  renderStageNav(); renderProgress(); renderNameReveal();
+  showMessage('');
+  generateProblem();
+}
+
+// ============ Welcome ============
+function showWelcome() {
+  state.currentStage = 0;
+  renderStageNav(); renderProgress(); renderNameReveal();
+  updateRocket();
+  document.getElementById('gameArea').innerHTML = `
+    <div class="welcome">
+      <div class="rocket-big">🚀</div>
+      <h2>우주 수학 탐험을 시작하자!</h2>
+      <p>Rex 대장! 우주를 탐험하려면<br>수학 실력이 필요해!<br>별똥별을 잡고, 행성에 착륙하고,<br>우주 정거장을 만들어보자!</p>
+      <button class="start-btn" onclick="selectStage(1)">탐험 출발! 🚀</button>
+    </div>`;
+}
+
+// ============ Stage 1: Complement ============
+function generateStage1() {
+  const num = 1 + Math.floor(Math.random()*9);
+  const answer = 10 - num;
+  const options = new Set([answer]);
+  while (options.size < 6) options.add(1+Math.floor(Math.random()*9));
+  const shuffled = [...options].sort(() => Math.random()-.5);
+  state.currentProblem = { num, answer, options: shuffled };
+  renderStage1();
+}
+
+function renderStage1() {
+  const { num, options } = state.currentProblem;
+  let tenBar = '<div class="ten-bar">';
+  for (let i=1;i<=10;i++) tenBar += `<div class="block ${i<=num?'filled':'empty'}"></div>`;
+  tenBar += '</div>';
+  document.getElementById('gameArea').innerHTML = `
+    <div class="stage1-question">
+      🚀 더해서 10을 만들자!
+      <span class="num">${num}</span>
+      ${tenBar}
+      <span style="color:var(--text-dim);font-size:.85rem">+ ? = 10</span>
+    </div>
+    <div class="shooting-stars">${options.map(o => `<div class="shooting-star" onclick="checkStage1(this,${o})">${o}</div>`).join('')}</div>
+    <div class="hint-area" id="hintArea"><button class="hint-btn" onclick="showHint1()">힌트 💡</button></div>`;
+}
+
+function showHint1() {
+  const { num, answer } = state.currentProblem;
+  let tenBar = '<div class="ten-bar">';
+  for (let i=1;i<=10;i++) tenBar += `<div class="block ${i<=num?'filled':'highlight'}"></div>`;
+  tenBar += '</div>';
+  document.getElementById('hintArea').innerHTML = `<div class="hint-text">빈 칸이 ${answer}개! → ${num} + ${answer} = 10</div>${tenBar}`;
+}
+
+function checkStage1(el, chosen) {
+  sfxClick();
+  const { answer } = state.currentProblem;
+  if (chosen === answer) {
+    el.classList.add('correct'); sfxCorrect(); updateCombo(true);
+    state.score++;
+    showMessage(randomPraise(),'success');
+    renderProgress();
+    const r = el.getBoundingClientRect();
+    celebrate(r.left+r.width/2, r.top+r.height/2);
+    // Reveal a character every 3-4 correct answers
+    if (state.score % 3 === 0) revealNextChar();
+    setTimeout(() => { state.score >= state.totalForStage ? clearStage(1) : generateProblem(); }, 600);
+  } else {
+    el.classList.add('wrong'); sfxWrong(); updateCombo(false);
+    showMessage(randomEncourage(),'error');
+    setTimeout(() => el.classList.remove('wrong'), 500);
+  }
+}
+
+// ============ Stage 2: Addition with Carry (Progressive Difficulty) ============
+function generateStage2() {
+  let a, b;
+  // Progressive difficulty based on score
+  if (state.score < 3) {
+    // Level 1: single + single with carry (e.g., 8+5, 7+6)
+    do { a = 2+Math.floor(Math.random()*8); b = 2+Math.floor(Math.random()*8); }
+    while (a+b < 10 || a+b > 18);
+    state.stage2Level = 0;
+  } else if (state.score < 6) {
+    // Level 2: two-digit + single with carry (e.g., 18+5, 27+6)
+    do {
+      a = 11+Math.floor(Math.random()*79);
+      b = 2+Math.floor(Math.random()*8);
+    } while ((a%10)+(b%10) < 10 || a+b > 99);
+    state.stage2Level = 1;
+  } else {
+    // Level 3: two-digit + two-digit with carry
+    do {
+      a = 11+Math.floor(Math.random()*69);
+      b = 11+Math.floor(Math.random()*69);
+    } while ((a%10)+(b%10) < 10 || a+b > 99);
+    state.stage2Level = 2;
+  }
+
+  const onesA = a%10, onesB = b%10;
+  const tensA = Math.floor(a/10), tensB = Math.floor(b/10);
+  state.currentProblem = { a,b, sum:a+b, onesA,onesB, tensA,tensB };
+  state.step = (tensA===0 && tensB===0) ? 'ones_only' : 'ones';
+  state.carry = 0;
+  state.onesAnswer = null;
+  renderStage2();
+}
+
+function renderStage2() {
+  const { a, b, onesA, onesB, tensA, tensB } = state.currentProblem;
+  const area = document.getElementById('gameArea');
+  const onesResult = state.onesAnswer !== null ? state.onesAnswer : '';
+  const showCarry = state.step==='tens' && state.carry;
+  const isSingleDigit = tensA===0 && tensB===0;
+  const diffLabels = ['한 자리 + 한 자리','두 자리 + 한 자리','두 자리 + 두 자리'];
+
+  if (isSingleDigit) {
+    // Single digit mode: simpler display
+    area.innerHTML = `
+      <div class="diff-label">${diffLabels[state.stage2Level]}</div>
+      <div class="step-indicator">받아올림 덧셈을 연습하자!</div>
+      <div class="vertical-math">
+        <div class="math-row"><div class="digit">${onesA}</div></div>
+        <div class="math-row"><span class="operator">+</span><div class="digit">${onesB}</div></div>
+        <div class="math-line"></div>
+        <div class="math-row answer">
+          <div class="digit ${state.onesAnswer!==null?'correct-digit':'active'}" style="width:auto;min-width:60px;">${state.onesAnswer!==null ? (tensA+tensB+state.carry)*10 + state.onesAnswer : ''}</div>
+        </div>
+      </div>
+      <div class="hint-area" id="hintArea"><button class="hint-btn" onclick="showHint2()">힌트 💡</button></div>
+      ${renderNumpad()}`;
+  } else {
+    const stepText = state.step==='ones'
+      ? '<span class="current-step">일의 자리</span>부터 계산하자!'
+      : '<span class="current-step">십의 자리</span>를 계산하자!';
+    area.innerHTML = `
+      <div class="diff-label">${diffLabels[state.stage2Level]}</div>
+      <div class="step-indicator">${stepText}</div>
+      <div class="vertical-math">
+        <div class="math-row">
+          <div class="digit" style="position:relative">${showCarry?'<span class="carry-indicator show">1</span>':''}${tensA}</div>
+          <div class="digit">${onesA}</div>
+        </div>
+        <div class="math-row">
+          <span class="operator">+</span>
+          ${tensB>0?`<div class="digit">${tensB}</div>`:'<div class="digit"></div>'}
+          <div class="digit">${onesB}</div>
+        </div>
+        <div class="math-line"></div>
+        <div class="math-row answer">
+          <div class="digit ${state.step==='tens'?'active':''}">${state.step==='tens'?'':''}</div>
+          <div class="digit ${state.step==='ones'?'active':'correct-digit'}">${onesResult}</div>
+        </div>
+      </div>
+      <div class="hint-area" id="hintArea"><button class="hint-btn" onclick="showHint2()">힌트 💡</button></div>
+      ${renderNumpad()}`;
+  }
+}
+
+// Helper: render a 2x5 ten-frame with n blocks filled
+function tenFrame(n, color='a-color', extraClass='') {
+  let html = `<div class="ten-frame ${extraClass}">`;
+  for (let i = 0; i < 10; i++) {
+    html += i < n
+      ? `<div class="mini-block ${color}"></div>`
+      : '<div class="mini-block empty-slot"></div>';
+  }
+  html += '</div>';
+  return html;
+}
+
+// Helper: render a number as ten-frames + ones
+function numToBlocks(num, color='a-color', frameClass='') {
+  const tens = Math.floor(num / 10);
+  const ones = num % 10;
+  let html = '';
+  for (let t = 0; t < tens; t++) html += tenFrame(10, color, frameClass);
+  if (ones > 0) {
+    html += `<div class="ones-group">`;
+    for (let i = 0; i < ones; i++) html += `<div class="mini-block ${color}"></div>`;
+    html += '</div>';
+  }
+  return html;
+}
+
+function showHint2() {
+  const { onesA,onesB,tensA,tensB } = state.currentProblem;
+  const hintArea = document.getElementById('hintArea');
+  const onesSum = onesA + onesB;
+  const onesResult = onesSum % 10;
+
+  if (state.step==='ones' || state.step==='ones_only') {
+    // Step 1: Show two numbers as blocks
+    let aBlocks = `<div class="ones-group">`;
+    for (let i=0;i<onesA;i++) aBlocks += '<div class="mini-block a-color"></div>';
+    aBlocks += '</div>';
+    let bBlocks = `<div class="ones-group">`;
+    for (let i=0;i<onesB;i++) bBlocks += '<div class="mini-block b-color"></div>';
+    bBlocks += '</div>';
+
+    // Step 2: Combined → 10-frame + leftover
+    let combined = '';
+    if (onesSum >= 10) {
+      // Fill a ten-frame with mixed colors
+      let frame = '<div class="ten-frame carry-frame">';
+      for (let i=0;i<10;i++) {
+        frame += `<div class="mini-block ${i<onesA?'a-color':'b-color'}"></div>`;
+      }
+      frame += '</div>';
+      // Leftover ones
+      let leftover = '';
+      if (onesResult > 0) {
+        leftover = '<div class="ones-group">';
+        for (let i=0;i<onesResult;i++) leftover += '<div class="mini-block b-color"></div>';
+        leftover += '</div>';
+      }
+      combined = frame + leftover;
+    }
+
+    hintArea.innerHTML = `
+      <div class="block-viz">
+        <div class="viz-step">
+          <div class="viz-step-label">${onesA}</div>${aBlocks}
+          <div class="viz-step-label">+${onesB}</div>${bBlocks}
+        </div>
+        ${onesSum >= 10 ? `
+        <div class="block-arrow">⬇</div>
+        <div class="viz-step">
+          <div class="viz-step-label">합치면</div>${combined}
+        </div>
+        <div class="viz-explain">
+          10개가 꽉 차면 <strong>십의 자리로 올림!</strong><br>
+          올림 <strong>1</strong> + 남은 것 <strong>${onesResult}</strong>
+        </div>` : `
+        <div class="viz-explain">${onesA} + ${onesB} = ${onesSum}</div>`}
+      </div>`;
+  } else {
+    // Tens step: show each tens digit as a ten-frame
+    let html = '<div class="block-viz"><div class="viz-step">';
+    for (let i=0;i<tensA;i++) html += tenFrame(10, 'a-color');
+    html += `<div class="viz-step-label">${tensA}</div>`;
+    html += '</div>';
+    if (tensB > 0) {
+      html += '<div class="viz-step">';
+      for (let i=0;i<tensB;i++) html += tenFrame(10, 'b-color');
+      html += `<div class="viz-step-label">+${tensB}</div>`;
+      html += '</div>';
+    }
+    if (state.carry) {
+      html += `<div class="viz-step"><div class="viz-step-label">+올림 1</div>
+        <div class="ones-group"><div class="mini-block carry-color" style="width:18px;height:18px;border-radius:50%"></div></div></div>`;
+    }
+    const tensSum = tensA + tensB + state.carry;
+    html += `</div><div class="viz-explain">${tensA}${tensB>0?' + '+tensB:''}${state.carry?' + 1(올림)':''} = <strong>${tensSum}</strong></div>`;
+    hintArea.innerHTML = html;
+  }
+}
+
+// ============ Stage 3: Subtraction with Borrow (Progressive) ============
+function generateStage3() {
+  let a, b;
+  if (state.score < 3) {
+    // Level 1: teens - single (e.g., 13-7, 15-8)
+    do {
+      a = 11+Math.floor(Math.random()*9); // 11~19
+      b = 2+Math.floor(Math.random()*8);  // 2~9
+    } while ((a%10) >= b || a-b < 1);
+    state.stage3Level = 0;
+  } else if (state.score < 6) {
+    // Level 2: two-digit - single (e.g., 32-7, 45-8)
+    do {
+      a = 21+Math.floor(Math.random()*69);
+      b = 2+Math.floor(Math.random()*8);
+    } while ((a%10) >= b || a-b < 1);
+    state.stage3Level = 1;
+  } else {
+    // Level 3: two-digit - two-digit
+    do {
+      a = 21+Math.floor(Math.random()*69);
+      b = 11+Math.floor(Math.random()*69);
+    } while (a<=b || (a%10)>=(b%10) || a-b<1);
+    state.stage3Level = 2;
+  }
+
+  const onesA=a%10, onesB=b%10;
+  const tensA=Math.floor(a/10), tensB=Math.floor(b/10);
+  state.currentProblem = { a,b, diff:a-b, onesA,onesB, tensA,tensB };
+  state.step = (tensA===0 && tensB===0) ? 'ones_only' : 'ones';
+  // For level 0 (teens - single), tensB is 0, so we handle differently
+  if (tensB === 0 && tensA > 0) state.step = 'ones';
+  state.borrow = false;
+  state.onesAnswer = null;
+  renderStage3();
+}
+
+function renderStage3() {
+  const { onesA,onesB,tensA,tensB } = state.currentProblem;
+  const area = document.getElementById('gameArea');
+  const onesResult = state.onesAnswer!==null?state.onesAnswer:'';
+  const displayTensA = state.borrow && state.step==='tens' ? tensA-1 : tensA;
+  const diffLabels = ['십몇 - 한 자리','두 자리 - 한 자리','두 자리 - 두 자리'];
+
+  const stepText = state.step==='ones'
+    ? '<span class="current-step">일의 자리</span>부터 계산하자!'
+    : '<span class="current-step">십의 자리</span>를 계산하자!';
+
+  area.innerHTML = `
+    <div class="diff-label">${diffLabels[state.stage3Level]}</div>
+    <div class="step-indicator">${stepText}</div>
+    <div class="vertical-math">
+      <div class="math-row">
+        <div class="digit" style="position:relative">
+          ${state.borrow&&state.step==='tens'?`<span class="borrow-indicator borrow-from" style="opacity:1">${tensA}</span>`:''}
+          ${displayTensA}
+        </div>
+        <div class="digit" style="position:relative">
+          ${state.borrow&&state.step==='ones'?'<span class="borrow-indicator borrow-ten" style="opacity:1">10+</span>':''}
+          ${onesA}
+        </div>
+      </div>
+      <div class="math-row">
+        <span class="operator">-</span>
+        <div class="digit">${tensB>0?tensB:''}</div>
+        <div class="digit">${onesB}</div>
+      </div>
+      <div class="math-line"></div>
+      <div class="math-row answer">
+        <div class="digit ${state.step==='tens'?'active':''}">${state.step==='tens'?'':''}</div>
+        <div class="digit ${state.step==='ones'?'active':'correct-digit'}">${onesResult}</div>
+      </div>
+    </div>
+    <div class="hint-area" id="hintArea"><button class="hint-btn" onclick="showHint3()">힌트 💡</button></div>
+    ${renderNumpad()}`;
+}
+
+function showHint3() {
+  const { onesA,onesB,tensA,tensB } = state.currentProblem;
+  const hintArea = document.getElementById('hintArea');
+  if (state.step==='ones') {
+    const borrowed = onesA+10;
+    const result = borrowed-onesB;
+
+    // Before: show the ten-frame that will be borrowed
+    const borrowFrame = tenFrame(10, 'borrow-color', 'borrow-frame');
+
+    // After: the ten-frame breaks into individual ones + original ones
+    let afterBlocks = '<div class="ones-group">';
+    for (let i=0;i<onesA;i++) afterBlocks += '<div class="mini-block a-color"></div>';
+    afterBlocks += '</div>';
+    // The 10 borrowed shown as a ten-frame with dashed border to show it came from tens
+    const borrowedFrame = tenFrame(10, 'borrow-color', 'borrow-frame');
+
+    // Result after subtracting
+    let resultBlocks = '<div class="ones-group">';
+    for (let i=0;i<result;i++) resultBlocks += `<div class="mini-block ${i<onesA?'a-color':'borrow-color'}"></div>`;
+    resultBlocks += '</div>';
+
+    // Removed blocks (crossed out)
+    let removedBlocks = '<div class="ones-group">';
+    for (let i=0;i<onesB;i++) removedBlocks += '<div class="mini-block removed"></div>';
+    removedBlocks += '</div>';
+
+    hintArea.innerHTML = `
+      <div class="block-viz">
+        <div class="viz-step">
+          <div class="viz-step-label">십의 자리에서</div>
+          ${borrowFrame}
+          <div class="viz-step-label">빌려오기!</div>
+        </div>
+        <div class="block-arrow">⬇</div>
+        <div class="viz-step">
+          <div class="viz-step-label">일의 자리</div>
+          ${afterBlocks}
+          <div class="viz-step-label">+</div>
+          ${borrowedFrame}
+          <div class="viz-step-label">= ${borrowed}</div>
+        </div>
+        <div class="block-arrow">⬇</div>
+        <div class="viz-step">
+          <div class="viz-step-label">${onesB}개 빼기</div>
+          ${resultBlocks}${removedBlocks}
+        </div>
+      </div>
+      <div class="viz-explain">
+        ${onesA}에서 ${onesB}을 뺄 수 없어!<br>
+        십의 자리에서 10을 빌려오면 ${borrowed}<br>
+        ${borrowed} - ${onesB} = <strong>${result}</strong>
+      </div>`;
+  } else {
+    const n = tensA-1;
+    const result = n - tensB;
+
+    // Show original tens as ten-frames, one is crossed out (borrowed)
+    let html = '<div class="block-viz"><div class="viz-step">';
+    html += `<div class="viz-step-label">원래 ${tensA}개</div>`;
+    for (let i=0;i<tensA;i++) {
+      if (i === tensA-1) {
+        // Last one is borrowed - show with strikethrough style
+        html += tenFrame(10, 'removed', 'borrow-frame');
+      } else {
+        html += tenFrame(10, 'a-color');
+      }
+    }
+    html += '</div>';
+    html += '<div class="block-arrow">⬇</div>';
+    html += '<div class="viz-step">';
+    html += `<div class="viz-step-label">남은 것 ${n}개</div>`;
+    for (let i=0;i<n;i++) html += tenFrame(10, 'a-color');
+    html += '</div>';
+
+    if (tensB > 0) {
+      html += '<div class="block-arrow">⬇</div>';
+      html += '<div class="viz-step">';
+      html += `<div class="viz-step-label">${tensB}개 빼면</div>`;
+      for (let i=0;i<result;i++) html += tenFrame(10, 'a-color');
+      html += `<div class="viz-step-label">= ${result}</div>`;
+      html += '</div>';
+    }
+
+    html += '</div>';
+    html += `<div class="viz-explain">${tensA}에서 1을 빌려줬으니 ${n}${tensB>0?`<br>${n} - ${tensB} = <strong>${result}</strong>`:` → <strong>${n}</strong>`}</div>`;
+    hintArea.innerHTML = html;
+  }
+}
+
+// ============ Numpad ============
+function renderNumpad() {
+  return '<div class="numpad">' + Array.from({length:10},(_,i) =>
+    `<button onclick="numpadInput(${i})">${i}</button>`).join('') + '</div>';
+}
+
+function numpadInput(n) {
+  sfxClick();
+  if (state.currentStage===2) handleStage2Input(n);
+  else if (state.currentStage===3) handleStage3Input(n);
+}
+
+function handleStage2Input(n) {
+  const { onesA,onesB,tensA,tensB,sum } = state.currentProblem;
+  const isSingle = tensA===0 && tensB===0;
+
+  if (isSingle) {
+    // Single digit: accept full answer (it's always 1X, so check tens then ones)
+    // Actually for single+single, result is 10-18, user types digit by digit
+    // Let's just check if n equals the full result... but result is 2 digits
+    // Better: ask for the whole answer as two keypresses
+    if (state.onesAnswer === null) {
+      // First press: tens digit (should be 1)
+      if (n === 1) {
+        state.onesAnswer = -1; // placeholder, waiting for ones
+        // Update display to show "1_"
+        const answerEl = document.querySelector('.math-row.answer .digit');
+        if (answerEl) { answerEl.textContent = '1'; answerEl.classList.remove('active'); }
+        sfxCorrect();
+      } else {
+        sfxWrong(); updateCombo(false);
+        showMessage(randomEncourage(),'error');
+        shakeActive();
+      }
+    } else if (state.onesAnswer === -1) {
+      // Second press: ones digit
+      const correctOnes = (onesA+onesB)%10;
+      if (n === correctOnes) {
+        completeProblem();
+      } else {
+        sfxWrong(); updateCombo(false);
+        showMessage(randomEncourage(),'error');
+        shakeActive();
+      }
+    }
+    return;
+  }
+
+  if (state.step==='ones') {
+    const onesSum = onesA+onesB;
+    if (n === onesSum%10) {
+      state.onesAnswer = onesSum%10;
+      state.carry = onesSum>=10?1:0;
+      state.step = 'tens';
+      sfxCorrect();
+      showMessage('좋아! 다음!','success');
+      renderStage2();
+    } else {
+      sfxWrong(); updateCombo(false);
+      showMessage(randomEncourage(),'error');
+      shakeActive();
+    }
+  } else {
+    if (n === tensA+tensB+state.carry) {
+      completeProblem();
+    } else {
+      sfxWrong(); updateCombo(false);
+      showMessage(randomEncourage(),'error');
+      shakeActive();
+    }
+  }
+}
+
+function handleStage3Input(n) {
+  const { onesA,onesB,tensA,tensB } = state.currentProblem;
+
+  if (state.step==='ones') {
+    const borrowed = onesA+10;
+    if (n === borrowed-onesB) {
+      state.onesAnswer = borrowed-onesB;
+      state.borrow = true;
+      state.step = 'tens';
+      sfxCorrect();
+      showMessage('좋아! 다음!','success');
+      renderStage3();
+    } else {
+      if (!state.borrow) { state.borrow = true; renderStage3(); }
+      sfxWrong(); updateCombo(false);
+      showMessage(randomEncourage(),'error');
+      shakeActive();
+    }
+  } else {
+    const newTens = tensA-1;
+    if (n === newTens-tensB) {
+      completeProblem();
+    } else {
+      sfxWrong(); updateCombo(false);
+      showMessage(randomEncourage(),'error');
+      shakeActive();
+    }
+  }
+}
+
+function completeProblem() {
+  sfxCorrect(); updateCombo(true);
+  state.score++;
+  showMessage(randomPraise(),'success');
+  renderProgress();
+  celebrate(window.innerWidth/2, window.innerHeight/2);
+  // Reveal char periodically
+  if (state.score % 4 === 0 || state.score === state.totalForStage) revealNextChar();
+  setTimeout(() => {
+    if (state.score >= state.totalForStage) clearStage(state.currentStage);
+    else generateProblem();
+  }, 700);
+}
+
+function shakeActive() {
+  const el = document.querySelector('.digit.active');
+  if (el) { el.style.animation='shake .4s ease'; setTimeout(()=>el.style.animation='',500); }
+}
+
+// ============ Problem Generation ============
+function generateProblem() {
+  if (state.currentStage===1) generateStage1();
+  else if (state.currentStage===2) generateStage2();
+  else if (state.currentStage===3) generateStage3();
+}
+
+// ============ Stage Clear ============
+function clearStage(n) {
+  state.stagesCleared[n-1] = true;
+  saveProgress(); renderStageNav(); sfxLevelUp();
+
+  if (n===3) { showGameComplete(); return; }
+
+  const msgs = ['','별똥별을 모두 잡았어!<br>보수 마스터!','행성 착륙 성공!<br>받아올림 마스터!','우주 정거장 완성!<br>받아내림 마스터!'];
+  document.getElementById('gameArea').innerHTML = `
+    <div class="stage-clear">
+      <div style="font-size:3.5rem">🎉</div>
+      <h2>${n}단계 클리어!</h2>
+      <p>${msgs[n]}</p>
+      <div style="font-size:2rem">⭐⭐⭐</div>
+      <button class="next-btn" onclick="selectStage(${n+1})">${n+1}단계로 출발! 🚀</button>
+    </div>`;
+  for (let i=0;i<3;i++) setTimeout(()=>celebrate(Math.random()*window.innerWidth, Math.random()*window.innerHeight*.5), i*300);
+}
+
+function showGameComplete() {
+  state.currentStage = 4;
+  renderProgress(); renderNameReveal(); sfxGameClear();
+  // Reveal all remaining chars
+  while (state.charsRevealed < NAME_CHARS.length) { state.charsRevealed++; }
+  saveProgress();
+  setTimeout(renderNameReveal, 300);
+
+  document.getElementById('gameArea').innerHTML = `
+    <div class="game-complete">
+      <div class="trophy">🏆</div>
+      <h2>우주 탐험 완료!</h2>
+      <p style="color:var(--text-dim);line-height:1.8">
+        Rex 대장, 정말 대단해!<br>
+        보수도, 받아올림도, 받아내림도<br>
+        모두 마스터했어!<br>
+        이제 진짜 우주 수학 박사야! 🧑‍🚀
+      </p>
+      <div style="font-size:1.8rem">⭐⭐⭐ ⭐⭐⭐ ⭐⭐⭐</div>
+      <button class="next-btn" onclick="resetGame()">처음부터 다시!</button>
+    </div>`;
+  for (let i=0;i<6;i++) setTimeout(()=>celebrate(Math.random()*window.innerWidth, Math.random()*window.innerHeight), i*350);
+}
+
+let resetClickCount = 0;
+let resetTimer = null;
+function handleReset() {
+  sfxClick();
+  resetClickCount++;
+  const btn = document.getElementById('resetBtn');
+  if (resetClickCount === 1) {
+    btn.textContent = '한번 더 누르면 리셋!';
+    btn.style.borderColor = '#e17055';
+    btn.style.color = '#e17055';
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => {
+      resetClickCount = 0;
+      btn.textContent = '처음부터 🔄';
+      btn.style.borderColor = '';
+      btn.style.color = '';
+    }, 5000);
+  } else if (resetClickCount >= 2) {
+    clearTimeout(resetTimer);
+    resetClickCount = 0;
+    btn.textContent = '처음부터 🔄';
+    btn.style.borderColor = '';
+    btn.style.color = '';
+    resetGame();
+  }
+}
+
+function resetGame() {
+  state.stagesCleared = [false,false,false];
+  state.score = 0; state.combo = 0; state.charsRevealed = 0;
+  localStorage.removeItem('eunho-space-math-v2');
+  saveProgress(); showWelcome();
+}
+
+// Keyboard
+document.addEventListener('keydown', e => {
+  if (state.currentStage===2 || state.currentStage===3) {
+    const n = parseInt(e.key);
+    if (!isNaN(n) && n>=0 && n<=9) numpadInput(n);
+  }
+});
+
+// Init
+showWelcome();
+</script>
+</body>
+</html>
